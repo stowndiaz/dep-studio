@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.DepCamera" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#05070A</item>
+        <item name="android:statusBarColor">#05070A</item>
+    </style>
+</resources>

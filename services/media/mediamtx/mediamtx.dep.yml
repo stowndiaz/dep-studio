@@ -1,0 +1,40 @@
+# DEP Studio local MediaMTX config.
+# Android cameras will publish to SRT, OBS will read from RTSP.
+
+logLevel: info
+logDestinations: [stdout, file]
+logFile: services/media/mediamtx/logs/mediamtx.log
+
+writeQueueSize: 128
+udpReadBufferSize: 4194304
+
+api: yes
+apiAddress: 127.0.0.1:9997
+
+metrics: yes
+metricsAddress: 127.0.0.1:9998
+
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+srt: yes
+srtAddress: :8890
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: ""
+webrtcIPsFromInterfaces: yes
+
+rtmp: no
+hls: no
+moq: no
+
+paths:
+  dep-camera-1:
+    source: publisher
+  dep-camera-2:
+    source: publisher
+  all_others:
+    source: publisher

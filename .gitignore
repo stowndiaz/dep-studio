@@ -1,0 +1,25 @@
+.gradle/
+.gradle-wrapper-setup/
+build/
+
+# Android Studio
+.idea/
+*.iml
+local.properties
+
+# Android build outputs
+captures/
+*.apk
+*.ap_
+*.aab
+
+# Generated files
+*.class
+*.dex
+
+# Local media server binaries/runtime
+services/media/mediamtx/bin/
+services/media/mediamtx/logs/
+services/media/mediamtx/recordings/
+auto.crt
+auto.key
