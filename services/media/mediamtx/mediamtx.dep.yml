@@ -32,6 +32,8 @@ hls: no
 moq: no
 
 paths:
+  obs-preview:
+    source: publisher
   dep-camera-1:
     source: publisher
   dep-camera-2:

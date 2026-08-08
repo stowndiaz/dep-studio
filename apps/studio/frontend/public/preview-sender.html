@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DEP OBS Preview Sender</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="preview-sender-body">
+    <main class="preview-sender-shell">
+      <section class="control-section">
+        <div class="section-heading">
+          <div>
+            <h1>Preview OBS</h1>
+            <p id="previewSenderStatus" class="helper-text">Esperando telefono</p>
+          </div>
+        </div>
+        <label>
+          Fuente de video
+          <select id="previewDeviceSelect"></select>
+        </label>
+        <video id="previewLocalVideo" autoplay muted playsinline></video>
+        <div class="preview-sender-actions">
+          <button id="startPreviewSender" class="primary">Iniciar preview</button>
+          <button id="stopPreviewSender">Detener</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="/preview-sender.js"></script>
+  </body>
+</html>

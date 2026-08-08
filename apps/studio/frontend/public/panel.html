@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DEP Studio Panel</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="panel-body">
+    <main class="panel-shell">
+      <header class="panel-header">
+        <div>
+          <p class="eyebrow">DEP Studio LAN</p>
+          <h1>CONTROL</h1>
+        </div>
+        <div class="status-stack">
+          <span id="status" class="status status-off">PANEL OFF</span>
+          <span id="obsStatus" class="status status-off">OBS OFF</span>
+          <span id="midiStatus" class="status status-off">MIDI OFF</span>
+        </div>
+      </header>
+
+      <section class="control-section scene-section">
+        <div class="section-heading">
+          <div>
+            <h2>Escenas OBS</h2>
+            <p id="currentScene" class="helper-text">Sin escena detectada</p>
+          </div>
+          <button id="obsReconnect" class="small-button">Reconectar</button>
+        </div>
+        <div id="sceneButtons" class="scene-grid"></div>
+        <button id="triggerReplay" class="replay-button">Lanzar repeticion</button>
+        <p id="obsError" class="error-text hidden"></p>
+      </section>
+
+      <section class="control-section">
+        <h2>Pantallas</h2>
+        <div class="button-grid three">
+          <button id="showStartScreen" class="primary">Inicio</button>
+          <button id="showEndScreen">Final</button>
+          <button id="hideStreamScreen">Ocultar</button>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <h2>Lower third</h2>
+        <label>
+          Nombre
+          <input id="title" type="text" maxlength="80" placeholder="Nombre en pantalla" />
+        </label>
+        <label>
+          Subtitulo
+          <input id="subtitle" type="text" maxlength="120" placeholder="Cargo, equipo o nota" />
+        </label>
+        <div class="button-row">
+          <button id="showLower" class="primary">Mostrar</button>
+          <button id="hideLower">Ocultar</button>
+        </div>
+      </section>
+
+      <section class="control-section hidden">
+        <h2>Flash grafico</h2>
+        <label>
+          Texto
+          <input id="flashText" type="text" maxlength="80" value="EN VIVO" />
+        </label>
+        <div class="swatches" aria-label="Color del flash">
+          <button class="swatch active" data-color="#00ff66" style="--swatch: #00ff66" aria-label="Verde"></button>
+          <button class="swatch" data-color="#fff200" style="--swatch: #fff200" aria-label="Amarillo"></button>
+          <button class="swatch" data-color="#ff2b6d" style="--swatch: #ff2b6d" aria-label="Magenta"></button>
+          <button class="swatch" data-color="#00e5ff" style="--swatch: #00e5ff" aria-label="Cian"></button>
+        </div>
+        <button id="flash" class="primary full">Lanzar flash</button>
+      </section>
+
+      <section class="control-section hidden">
+        <h2>Audio cues</h2>
+        <div class="button-grid">
+          <button data-cue="sting">Sting</button>
+          <button data-cue="hit">Hit</button>
+          <button data-cue="whoosh">Whoosh</button>
+          <button data-cue="alert">Alert</button>
+        </div>
+      </section>
+
+      <nav class="panel-links">
+        <a href="/config.html">Configurar MIDI</a>
+        <a href="/obs.html">Fuente OBS</a>
+      </nav>
+    </main>
+
+    <script src="/panel.js"></script>
+  </body>
+</html>

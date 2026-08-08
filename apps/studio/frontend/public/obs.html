@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DEP Studio OBS Source</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="obs-body">
+    <main class="obs-stage" aria-live="polite">
+      <section id="streamScreen" class="stream-screen" data-mode="start" aria-hidden="true">
+        <div class="crt-lines"></div>
+        <p id="streamScreenLabel" class="stream-screen-label">DEP STUDIO</p>
+        <h1 id="streamBackdropText">INICIANDO</h1>
+      </section>
+
+      <div id="flashLayer" class="flash-layer"></div>
+
+      <section id="lowerThird" class="lower-third">
+        <div class="lower-chip">LIVE</div>
+        <div>
+          <h1 id="lowerTitle"></h1>
+          <p id="lowerSubtitle"></p>
+        </div>
+      </section>
+
+      <div id="audioToast" class="audio-toast"></div>
+    </main>
+
+    <script src="/obs.js"></script>
+  </body>
+</html>

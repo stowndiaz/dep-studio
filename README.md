@@ -27,15 +27,14 @@ The target setup uses Android phones as cameras, a Wi-Fi 5/6 router or access po
 
 ## Current Mission
 
-Build a functional Android app first:
+The Android camera pipeline is functional over LAN with MediaMTX and OBS. The next slice adds a local DEP Studio web panel:
 
-1. Show a stable camera preview.
-2. Select camera and quality profile.
-3. Encode H.264 with MediaCodec.
-4. Send the stream over SRT to MediaMTX.
-5. Feed MediaMTX into OBS.
+1. Control OBS scenes from a browser on this PC or another LAN device.
+2. Keep panel and optional OBS browser source synchronized over WebSocket.
+3. Map MIDI pads to OBS actions.
+4. Keep mobile camera video on the Android SRT path, not WebRTC.
 
-The first checkpoint in this repo is step 1: CameraX preview in `apps/dep-camera-android`.
+See `docs/studio-web-panel.md` for the web panel and `docs/lan-media-flow.md` for the video path.
 
 ## Repository Layout
 
@@ -66,3 +65,19 @@ Run the Android app with:
 $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
 .\gradlew.bat :apps:dep-camera-android:app:assembleDebug
 ```
+
+## DEP Studio Web Panel
+
+Run the local web panel with:
+
+```powershell
+cd apps/studio
+npm install
+npm run dev
+```
+
+Default URLs:
+
+- Panel: `http://localhost:3000/panel.html`
+- MIDI config: `http://localhost:3000/config.html`
+- Optional OBS browser source: `http://localhost:3000/obs.html`

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DEP Studio MIDI</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="panel-body">
+    <main class="panel-shell">
+      <header class="panel-header">
+        <div>
+          <p class="eyebrow">DEP Studio LAN</p>
+          <h1>MIDI</h1>
+        </div>
+        <div class="status-stack">
+          <span id="status" class="status status-off">PANEL OFF</span>
+          <span id="obsStatus" class="status status-off">OBS OFF</span>
+          <span id="midiStatus" class="status status-off">MIDI OFF</span>
+        </div>
+      </header>
+
+      <section class="control-section">
+        <div class="section-heading">
+          <div>
+            <h2>Monitor MIDI</h2>
+            <p id="midiInput" class="helper-text">Sin entrada</p>
+          </div>
+          <div class="header-actions">
+            <button id="midiReconnect" class="small-button">Reconectar</button>
+            <button id="midiControlToggle" class="small-button">Activar</button>
+          </div>
+        </div>
+        <div class="midi-learn">
+          <div class="midi-last">
+            <span id="midiLastNote" class="midi-note">--</span>
+            <span id="midiLastMeta" class="helper-text">Esperando pad</span>
+          </div>
+          <label>
+            Accion
+            <select id="midiAction">
+              <option value="set-obs-scene">Cambiar escena</option>
+              <option value="trigger-replay">Lanzar repeticion</option>
+            </select>
+          </label>
+          <label id="midiSceneLabel">
+            Escena
+            <select id="midiScene"></select>
+          </label>
+          <div class="button-row">
+            <button id="saveMidiMapping" class="primary">Guardar pad</button>
+            <button id="clearMidiMapping">Liberar pad</button>
+          </div>
+        </div>
+        <div id="midiEvents" class="midi-events"></div>
+        <p id="errorText" class="error-text hidden"></p>
+      </section>
+
+      <nav class="panel-links">
+        <a href="/panel.html">Volver al panel</a>
+      </nav>
+    </main>
+
+    <script src="/config.js"></script>
+  </body>
+</html>
