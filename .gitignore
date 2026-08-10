@@ -23,3 +23,6 @@ services/media/mediamtx/logs/
 services/media/mediamtx/recordings/
 auto.crt
 auto.key
+DEP-STUDIO-SESSION.txt
+DEP-STUDIO-QR.html
+apps/studio/frontend/public/qr.html

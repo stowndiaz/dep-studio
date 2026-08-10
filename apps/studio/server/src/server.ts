@@ -680,7 +680,7 @@ function readLocalConfig(): LocalConfig {
   if (!fs.existsSync(configPath)) return {};
 
   try {
-    return JSON.parse(fs.readFileSync(configPath, "utf8")) as LocalConfig;
+    return JSON.parse(fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, "")) as LocalConfig;
   } catch (error) {
     console.warn(`No se pudo leer config.local.json: ${getErrorMessage(error)}`);
     return {};

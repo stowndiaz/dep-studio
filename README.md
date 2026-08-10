@@ -81,3 +81,20 @@ Default URLs:
 - Panel: `http://localhost:3000/panel.html`
 - MIDI config: `http://localhost:3000/config.html`
 - Optional OBS browser source: `http://localhost:3000/obs.html`
+
+## Event Launcher
+
+For arena setup, run this from the repo root:
+
+```powershell
+.\DEP-STUDIO.bat
+```
+
+It detects the current LAN IP, starts MediaMTX, starts the web panel, opens OBS, writes `DEP-STUDIO-SESSION.txt`, and copies the panel URL to the clipboard.
+It also writes `DEP-STUDIO-QR.html`; open that page on the production PC and scan it from DEP Camera with the `QR` button to configure phones for the current LAN without USB.
+
+USB reinstall is only needed for app updates. If an Android phone is connected with USB debugging, rebuild and reinstall with:
+
+```powershell
+.\DEP-STUDIO.bat -InstallAndroid
+```

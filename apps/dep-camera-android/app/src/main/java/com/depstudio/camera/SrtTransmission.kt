@@ -7,8 +7,6 @@ import com.pedro.encoder.input.sources.audio.NoAudioSource
 import com.pedro.encoder.input.sources.video.Camera2Source
 import com.pedro.library.generic.GenericStream
 
-const val DepCameraSrtUrl = "srt://192.168.31.180:8890?streamid=publish:dep-camera-1&latency=50000"
-
 data class TransmissionStats(
     val active: Boolean = false,
     val connected: Boolean = false,
@@ -21,6 +19,7 @@ class SrtTransmission(
     context: Context,
     private val profile: StreamProfile,
     private val lens: CameraLens,
+    private val studioConfig: DepStudioConfig,
     private val onStats: (TransmissionStats) -> Unit,
 ) : ConnectChecker {
     private val cameraSource = Camera2Source(context)
@@ -79,7 +78,7 @@ class SrtTransmission(
         prepare()
         if (!prepared || stream.isStreaming) return
         onStats(TransmissionStats(active = true, message = "Conectando SRT"))
-        stream.startStream(DepCameraSrtUrl)
+        stream.startStream(studioConfig.cameraSrtPublishUrl)
     }
 
     fun stop() {

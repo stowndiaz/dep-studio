@@ -1,7 +1,10 @@
 package com.depstudio.camera
 
 import android.Manifest
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -10,24 +13,27 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +53,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +70,9 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.ui.PlayerView
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +82,27 @@ private enum class AppMode(val label: String) {
     Controller("Controller"),
     Camera("Camara"),
     Studio("Studio"),
+}
+
+private enum class SessionStep {
+    Configure,
+    Applying,
+    ChooseMode,
+    Active,
+}
+
+private object DepUi {
+    val bg = Color(0xFF070808)
+    val surface = Color(0xEE121515)
+    val surfaceHigh = Color(0xF2202727)
+    val line = Color(0x24F5F7F2)
+    val text = Color(0xFFF5F7F2)
+    val muted = Color(0xFF97A19A)
+    val green = Color(0xFF00FF66)
+    val cyan = Color(0xFF00E5FF)
+    val yellow = Color(0xFFF8D84A)
+    val magenta = Color(0xFFFF2B6D)
+    val radius = 18.dp
 }
 
 class MainActivity : ComponentActivity() {
@@ -93,8 +128,35 @@ class MainActivity : ComponentActivity() {
                 onRequestPermission = {
                     permissionLauncher.launch(Manifest.permission.CAMERA)
                 },
+                onScanSession = { onScanned ->
+                    scanSessionQr(onScanned)
+                },
             )
         }
+    }
+
+    private fun scanSessionQr(onScanned: (String) -> Unit) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener { barcode ->
+                val value = barcode.rawValue
+                if (value.isNullOrBlank()) {
+                    Toast.makeText(this, "QR vacio.", Toast.LENGTH_SHORT).show()
+                } else {
+                    onScanned(value)
+                }
+            }
+            .addOnCanceledListener {
+                Toast.makeText(this, "Escaneo cancelado.", Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener { error ->
+                Toast.makeText(this, "No pude leer QR: ${error.message}", Toast.LENGTH_LONG).show()
+            }
     }
 }
 
@@ -102,34 +164,334 @@ class MainActivity : ComponentActivity() {
 private fun DepCameraApp(
     hasCameraPermission: Boolean,
     onRequestPermission: () -> Unit,
+    onScanSession: ((String) -> Unit) -> Unit,
 ) {
-    var appMode by remember { mutableStateOf(AppMode.Camera) }
+    val context = LocalContext.current
+    val deviceConfiguration = LocalConfiguration.current
+    var sessionStep by remember { mutableStateOf(SessionStep.Configure) }
+    var appMode by remember { mutableStateOf(AppMode.Controller) }
+    var studioConfig by remember { mutableStateOf(loadDepStudioConfig(context)) }
+    var configMessage by remember { mutableStateOf("Listo para configurar") }
+
+    AppOrientation(
+        orientation = when {
+            sessionStep != SessionStep.Active -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            appMode == AppMode.Controller -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        },
+    )
+
+    LaunchedEffect(sessionStep) {
+        if (sessionStep == SessionStep.Applying) {
+            delay(1100)
+            sessionStep = SessionStep.ChooseMode
+        }
+    }
+
+    fun scanAndSaveConfig() {
+        onScanSession { rawValue ->
+            parseDepStudioQr(rawValue)
+                .onSuccess { config ->
+                    saveDepStudioConfig(context, config)
+                    studioConfig = config
+                    configMessage = "Servidor ${config.host}"
+                    sessionStep = SessionStep.Applying
+                }
+                .onFailure { error ->
+                    configMessage = error.message ?: "QR invalido"
+                }
+        }
+    }
 
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color.Black,
+            color = DepUi.bg,
         ) {
-            when (appMode) {
-                AppMode.Controller -> ControllerScreen(
-                    appMode = appMode,
-                    onModeSelected = { appMode = it },
+            when (sessionStep) {
+                SessionStep.Configure -> SetupScreen(
+                    configMessage = configMessage,
+                    onScanSession = { scanAndSaveConfig() },
                 )
 
-                AppMode.Camera,
-                AppMode.Studio -> {
-                    if (hasCameraPermission) {
-                        CameraScreen(
+                SessionStep.Applying -> ApplyingConfigScreen(studioConfig = studioConfig)
+
+                SessionStep.ChooseMode -> ModeChoiceScreen(
+                    studioConfig = studioConfig,
+                    onModeSelected = { mode ->
+                        appMode = mode
+                        sessionStep = SessionStep.Active
+                    },
+                    onScanAgain = {
+                        configMessage = "Listo para configurar"
+                        sessionStep = SessionStep.Configure
+                    },
+                )
+
+                SessionStep.Active -> {
+                    when (appMode) {
+                        AppMode.Controller -> ControllerScreen(
                             appMode = appMode,
-                            onModeSelected = { appMode = it },
+                            studioConfig = studioConfig,
+                            configMessage = configMessage,
+                            onModeSelected = {
+                                appMode = it
+                                sessionStep = SessionStep.Active
+                            },
+                            onScanSession = {
+                                configMessage = "Listo para configurar"
+                                sessionStep = SessionStep.Configure
+                            },
                         )
-                    } else {
-                        PermissionScreen(
-                            onRequestPermission = onRequestPermission,
-                            appMode = appMode,
-                            onModeSelected = { appMode = it },
-                        )
+
+                        AppMode.Camera,
+                        AppMode.Studio -> {
+                            if (hasCameraPermission) {
+                                if (deviceConfiguration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                                    CameraScreen(
+                                        appMode = appMode,
+                                        studioConfig = studioConfig,
+                                        configMessage = configMessage,
+                                        onModeSelected = {
+                                            appMode = it
+                                            sessionStep = SessionStep.Active
+                                        },
+                                        onScanSession = {
+                                            configMessage = "Listo para configurar"
+                                            sessionStep = SessionStep.Configure
+                                        },
+                                    )
+                                } else {
+                                    LandscapeLoadingScreen()
+                                }
+                            } else {
+                                PermissionScreen(
+                                    onRequestPermission = onRequestPermission,
+                                    appMode = appMode,
+                                    configMessage = configMessage,
+                                    onModeSelected = {
+                                        appMode = it
+                                        sessionStep = SessionStep.Active
+                                    },
+                                    onScanSession = {
+                                        configMessage = "Listo para configurar"
+                                        sessionStep = SessionStep.Configure
+                                    },
+                                )
+                            }
+                        }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeLoadingScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DepUi.bg)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BentoCell(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp),
+            highlighted = true,
+        ) {
+            Text(
+                text = "Preparando camara horizontal",
+                color = DepUi.yellow,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppOrientation(orientation: Int) {
+    val activity = LocalContext.current as? Activity
+    LaunchedEffect(activity, orientation) {
+        activity?.requestedOrientation = orientation
+    }
+}
+
+@Composable
+private fun SetupScreen(
+    configMessage: String,
+    onScanSession: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        DepUi.bg,
+                        DepUi.surfaceHigh,
+                    ),
+                ),
+            )
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BentoCell(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp),
+            highlighted = true,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Text(
+                    text = "DEP Camera",
+                    color = DepUi.text,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = configMessage,
+                    color = DepUi.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                BentoButton(
+                    onClick = onScanSession,
+                    containerColor = DepUi.green,
+                    contentColor = DepUi.bg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Configurar transmision", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApplyingConfigScreen(studioConfig: DepStudioConfig) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DepUi.bg)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BentoCell(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp),
+            highlighted = true,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = "Configurando",
+                    color = DepUi.yellow,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Servidor ${studioConfig.host}",
+                    color = DepUi.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "SRT ${studioConfig.srtPort} | Panel ${studioConfig.panelPort}",
+                    color = DepUi.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeChoiceScreen(
+    studioConfig: DepStudioConfig,
+    onModeSelected: (AppMode) -> Unit,
+    onScanAgain: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        DepUi.bg,
+                        DepUi.surfaceHigh,
+                    ),
+                ),
+            )
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BentoCell(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp),
+            highlighted = true,
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Usar este dispositivo como",
+                    color = DepUi.text,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Servidor ${studioConfig.host}",
+                    color = DepUi.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                BentoButton(
+                    onClick = { onModeSelected(AppMode.Controller) },
+                    containerColor = DepUi.yellow,
+                    contentColor = DepUi.bg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Modo Control", fontWeight = FontWeight.Bold)
+                }
+                BentoButton(
+                    onClick = { onModeSelected(AppMode.Camera) },
+                    containerColor = DepUi.green,
+                    contentColor = DepUi.bg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Modo Camara", fontWeight = FontWeight.Bold)
+                }
+                BentoButton(
+                    onClick = { onModeSelected(AppMode.Studio) },
+                    containerColor = DepUi.cyan,
+                    contentColor = DepUi.bg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Modo Studio", fontWeight = FontWeight.Bold)
+                }
+                BentoButton(
+                    onClick = onScanAgain,
+                    containerColor = DepUi.surfaceHigh,
+                    contentColor = DepUi.text,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Escanear otro QR", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -139,7 +501,10 @@ private fun DepCameraApp(
 @Composable
 private fun ControllerScreen(
     appMode: AppMode,
+    studioConfig: DepStudioConfig,
+    configMessage: String,
     onModeSelected: (AppMode) -> Unit,
+    onScanSession: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
@@ -151,12 +516,12 @@ private fun ControllerScreen(
                     settings.domStorageEnabled = true
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
-                    loadUrl(studioPanelUrl)
+                    loadUrl(studioConfig.panelUrl)
                 }
             },
             update = { webView ->
-                if (webView.url != studioPanelUrl) {
-                    webView.loadUrl(studioPanelUrl)
+                if (webView.url != studioConfig.panelUrl) {
+                    webView.loadUrl(studioConfig.panelUrl)
                 }
             },
         )
@@ -164,7 +529,9 @@ private fun ControllerScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .background(Color(0xDD05070A))
+                .clip(RoundedCornerShape(DepUi.radius))
+                .background(DepUi.surfaceHigh)
+                .border(1.dp, DepUi.line, RoundedCornerShape(DepUi.radius))
                 .padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -173,6 +540,19 @@ private fun ControllerScreen(
                 appMode = appMode,
                 onModeSelected = onModeSelected,
             )
+            BentoButton(
+                onClick = onScanSession,
+                containerColor = DepUi.green,
+                contentColor = DepUi.bg,
+            ) {
+                Text(text = "QR", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                text = configMessage,
+                color = DepUi.muted,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }
@@ -180,7 +560,10 @@ private fun ControllerScreen(
 @Composable
 private fun CameraScreen(
     appMode: AppMode,
+    studioConfig: DepStudioConfig,
+    configMessage: String,
     onModeSelected: (AppMode) -> Unit,
+    onScanSession: () -> Unit,
 ) {
     val context = LocalContext.current
     var selectedLens by remember { mutableStateOf(CameraLens.Back) }
@@ -210,17 +593,21 @@ private fun CameraScreen(
             StreamingPreview(
                 lens = selectedLens,
                 profile = selectedProfile,
+                studioConfig = studioConfig,
                 transmitting = transmitting,
                 onTransmissionStats = { transmissionStats = it },
                 modifier = Modifier.fillMaxSize(),
             )
 
             Text(
-                text = diagnostics?.shortSummary(selectedLens) ?: "Leyendo capacidades...",
-                color = Color(0xCCFFFFFF),
+                text = "$configMessage | ${diagnostics?.shortSummary(selectedLens) ?: "Leyendo capacidades..."}",
+                color = DepUi.text.copy(alpha = 0.82f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .background(Color(0x9905070A))
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(DepUi.radius))
+                    .background(DepUi.surface)
+                    .border(1.dp, DepUi.line, RoundedCornerShape(DepUi.radius))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -229,7 +616,17 @@ private fun CameraScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color(0xCC05070A))
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(DepUi.radius))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                DepUi.surfaceHigh,
+                                DepUi.surface,
+                            ),
+                        ),
+                    )
+                    .border(1.dp, DepUi.line, RoundedCornerShape(DepUi.radius))
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -241,8 +638,9 @@ private fun CameraScreen(
                     Column {
                         Text(
                             text = "${transmissionStats.message} | ${transmissionStats.bitrateKbps} kbps | ${transmissionStats.fps} fps",
-                            color = if (transmissionStats.active) Color(0xFFFFD166) else Color(0xFFB8B8B8),
+                            color = if (transmissionStats.active) DepUi.yellow else DepUi.muted,
                             style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
 
@@ -250,28 +648,22 @@ private fun CameraScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(
+                        BentoButton(
                             onClick = {
                                 selectedLens = when (selectedLens) {
                                     CameraLens.Back -> CameraLens.Front
                                     CameraLens.Front -> CameraLens.Back
                                 }
                             },
-                            shape = RoundedCornerShape(0.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF00E5FF),
-                                contentColor = Color(0xFF05070A),
-                            ),
+                            containerColor = DepUi.cyan,
+                            contentColor = DepUi.bg,
                         ) {
                             Text(text = selectedLens.label)
                         }
-                        Button(
+                        BentoButton(
                             onClick = { transmitting = !transmitting },
-                            shape = RoundedCornerShape(0.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (transmitting) Color(0xFF00FF66) else Color(0xFF181818),
-                                contentColor = if (transmitting) Color(0xFF05070A) else Color.White,
-                            ),
+                            containerColor = if (transmitting) DepUi.green else DepUi.surfaceHigh,
+                            contentColor = if (transmitting) DepUi.bg else DepUi.text,
                         ) {
                             Text(text = if (transmitting) "Transmitir ON" else "Transmitir")
                         }
@@ -292,12 +684,20 @@ private fun CameraScreen(
                         diagnostics = diagnostics,
                         onProfileSelected = { selectedProfile = it },
                     )
+                    BentoButton(
+                        onClick = onScanSession,
+                        containerColor = DepUi.green,
+                        contentColor = DepUi.bg,
+                    ) {
+                        Text(text = "QR", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
 
         if (appMode == AppMode.Studio) {
             StudioSidecar(
+                studioConfig = studioConfig,
                 modifier = Modifier
                     .width(330.dp)
                     .fillMaxHeight(),
@@ -314,27 +714,26 @@ private fun ModeDropdown(
     var expanded by remember { mutableStateOf(false) }
 
     Box {
-        Button(
+        BentoButton(
             onClick = { expanded = true },
-            shape = RoundedCornerShape(0.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFFF200),
-                contentColor = Color(0xFF05070A),
-            ),
+            containerColor = DepUi.yellow,
+            contentColor = DepUi.bg,
         ) {
             Text(text = appMode.label, fontWeight = FontWeight.Bold)
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Color(0xFF05070A)),
+            modifier = Modifier
+                .background(DepUi.surfaceHigh)
+                .border(1.dp, DepUi.line),
         ) {
             AppMode.entries.forEach { mode ->
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = mode.label,
-                            color = if (mode == appMode) Color(0xFF00FF66) else Color.White,
+                            color = if (mode == appMode) DepUi.green else DepUi.text,
                             fontWeight = FontWeight.Bold,
                         )
                     },
@@ -358,20 +757,19 @@ private fun ProfileDropdown(
     var expanded by remember { mutableStateOf(false) }
 
     Box {
-        Button(
+        BentoButton(
             onClick = { expanded = true },
-            shape = RoundedCornerShape(0.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF00E5FF),
-                contentColor = Color(0xFF05070A),
-            ),
+            containerColor = DepUi.cyan,
+            contentColor = DepUi.bg,
         ) {
             Text(text = selectedProfile.label, fontWeight = FontWeight.Bold)
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Color(0xFF05070A)),
+            modifier = Modifier
+                .background(DepUi.surfaceHigh)
+                .border(1.dp, DepUi.line),
         ) {
             streamProfiles.forEach { profile ->
                 val support = diagnostics?.profileSupport(selectedLens, profile)
@@ -382,9 +780,9 @@ private fun ProfileDropdown(
                         Text(
                             text = if (enabled) profile.label else "${profile.label} No",
                             color = when {
-                                profile == selectedProfile -> Color(0xFF00FF66)
-                                enabled -> Color.White
-                                else -> Color(0xFFFF2B6D)
+                                profile == selectedProfile -> DepUi.green
+                                enabled -> DepUi.text
+                                else -> DepUi.magenta
                             },
                             fontWeight = FontWeight.Bold,
                         )
@@ -400,28 +798,44 @@ private fun ProfileDropdown(
 }
 
 @Composable
-private fun StudioSidecar(modifier: Modifier = Modifier) {
+private fun StudioSidecar(
+    studioConfig: DepStudioConfig,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
-            .background(Color(0xEE05070A))
+            .background(DepUi.bg)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        StudioPreview(
+        BentoCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f),
-        )
-        StudioPad(
+        ) {
+            StudioPreview(
+                studioConfig = studioConfig,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        BentoCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-        )
+        ) {
+            StudioPad(
+                studioConfig = studioConfig,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
 @Composable
-private fun StudioPreview(modifier: Modifier = Modifier) {
+private fun StudioPreview(
+    studioConfig: DepStudioConfig,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("RTSP") }
     val player = remember {
@@ -444,7 +858,7 @@ private fun StudioPreview(modifier: Modifier = Modifier) {
             setMediaSource(
                 RtspMediaSource.Factory()
                     .setForceUseRtpTcp(true)
-                    .createMediaSource(MediaItem.fromUri(Uri.parse(studioProgramRtspUrl))),
+                    .createMediaSource(MediaItem.fromUri(Uri.parse(studioConfig.programRtspUrl))),
             )
             addListener(
                 object : Player.Listener {
@@ -474,6 +888,7 @@ private fun StudioPreview(modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
+            .clip(RoundedCornerShape(DepUi.radius - 6.dp))
             .background(Color.Black),
     ) {
         AndroidView(
@@ -490,11 +905,12 @@ private fun StudioPreview(modifier: Modifier = Modifier) {
         )
         Text(
             text = status,
-            color = Color(0xFF05070A),
+            color = DepUi.bg,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .background(Color(0xFFFFF200))
+                .clip(RoundedCornerShape(bottomEnd = 10.dp))
+                .background(DepUi.yellow)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall,
         )
@@ -502,7 +918,10 @@ private fun StudioPreview(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StudioPad(modifier: Modifier = Modifier) {
+private fun StudioPad(
+    studioConfig: DepStudioConfig,
+    modifier: Modifier = Modifier,
+) {
     val scope = rememberCoroutineScope()
     var busyAction by remember { mutableStateOf<String?>(null) }
     var activeScene by remember { mutableStateOf<String?>(null) }
@@ -511,7 +930,7 @@ private fun StudioPad(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         while (true) {
             val result = withContext(Dispatchers.IO) {
-                readStudioCurrentScene()
+                readStudioCurrentScene(studioConfig)
             }
             result.onSuccess { sceneName ->
                 activeScene = sceneName
@@ -543,7 +962,7 @@ private fun StudioPad(modifier: Modifier = Modifier) {
                             busyAction = action.label
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    sendStudioPadAction(action)
+                                    sendStudioPadAction(studioConfig, action)
                                 }
                                 result.onSuccess {
                                     activeScene = action.sceneName ?: activeScene
@@ -565,7 +984,7 @@ private fun StudioPad(modifier: Modifier = Modifier) {
         if (connectionError) {
             Text(
                 text = "DEP OFF",
-                color = Color(0xFFFF2B6D),
+                color = DepUi.magenta,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -584,21 +1003,18 @@ private fun StudioPadButton(
     val isReplay = action.commandType == "trigger-replay"
     val isActive = action.sceneName != null && action.sceneName == activeScene
     val containerColor = when {
-        isActive -> Color(0xFF00FF66)
-        isReplay -> Color(0xFFFF2B6D)
-        else -> Color(0xFF00E5FF)
+        isActive -> DepUi.green
+        isReplay -> DepUi.magenta
+        else -> DepUi.cyan
     }
 
-    Button(
+    BentoButton(
         onClick = onPressed,
         enabled = busyAction == null,
-        shape = RoundedCornerShape(0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = Color(0xFF05070A),
-            disabledContainerColor = Color(0xFF39414D),
-            disabledContentColor = Color(0xFFB8B8B8),
-        ),
+        containerColor = containerColor,
+        contentColor = DepUi.bg,
+        disabledContainerColor = Color(0xFF39414D),
+        disabledContentColor = DepUi.muted,
         modifier = modifier,
     ) {
         Text(
@@ -612,6 +1028,7 @@ private fun StudioPadButton(
 private fun StreamingPreview(
     lens: CameraLens,
     profile: StreamProfile,
+    studioConfig: DepStudioConfig,
     transmitting: Boolean,
     onTransmissionStats: (TransmissionStats) -> Unit,
     modifier: Modifier = Modifier,
@@ -619,11 +1036,12 @@ private fun StreamingPreview(
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val surfaceView = remember { SurfaceView(context) }
-    val transmission = remember(lens, profile) {
+    val transmission = remember(lens, profile, studioConfig) {
         SrtTransmission(
             context = context.applicationContext,
             profile = profile,
             lens = lens,
+            studioConfig = studioConfig,
         ) { stats ->
             mainHandler.post { onTransmissionStats(stats) }
         }
@@ -654,7 +1072,7 @@ private fun ProfileButton(
     support: ProfileSupport?,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(0.dp)
+    val shape = RoundedCornerShape(DepUi.radius - 8.dp)
     val enabled = support?.supported != false
     OutlinedButton(
         onClick = onClick,
@@ -664,19 +1082,19 @@ private fun ProfileButton(
             width = 1.dp,
             color = when {
                 selected -> Color.White
-                enabled -> Color(0x88F7F7F2)
-                else -> Color(0x55F45B69)
+                enabled -> DepUi.line
+                else -> DepUi.magenta.copy(alpha = 0.34f)
             },
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) Color(0xFF00FF66) else Color.Transparent,
+            containerColor = if (selected) DepUi.green else Color.Transparent,
             contentColor = when {
-                selected -> Color(0xFF05070A)
-                enabled -> Color.White
-                else -> Color(0xFFF45B69)
+                selected -> DepUi.bg
+                enabled -> DepUi.text
+                else -> DepUi.magenta
             },
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = Color(0xFFF45B69),
+            disabledContentColor = DepUi.magenta,
         ),
         modifier = Modifier.border(
             width = 0.dp,
@@ -692,32 +1110,143 @@ private fun ProfileButton(
 private fun PermissionScreen(
     onRequestPermission: () -> Unit,
     appMode: AppMode,
+    configMessage: String,
     onModeSelected: (AppMode) -> Unit,
+    onScanSession: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF05070A))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        DepUi.bg,
+                        DepUi.surfaceHigh,
+                    ),
+                ),
+            )
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = "DEP Camera necesita acceso a la camara",
-            color = Color.White,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onRequestPermission) {
-            Text(text = "Permitir camara")
+        BentoCell(
+            modifier = Modifier.width(420.dp),
+            highlighted = true,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = "DEP Camera necesita acceso a la camara",
+                    color = DepUi.text,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = configMessage,
+                    color = DepUi.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                BentoButton(
+                    onClick = onRequestPermission,
+                    containerColor = DepUi.green,
+                    contentColor = DepUi.bg,
+                ) {
+                    Text(text = "Permitir camara")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeDropdown(
+                        appMode = appMode,
+                        onModeSelected = onModeSelected,
+                    )
+                    BentoButton(
+                        onClick = onScanSession,
+                        containerColor = DepUi.yellow,
+                        contentColor = DepUi.bg,
+                    ) {
+                        Text(text = "QR", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModeDropdown(
-                appMode = appMode,
-                onModeSelected = onModeSelected,
+    }
+}
+
+@Composable
+private fun BentoCell(
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .shadow(
+                elevation = 18.dp,
+                shape = RoundedCornerShape(DepUi.radius),
+                clip = false,
             )
-        }
+            .clip(RoundedCornerShape(DepUi.radius))
+            .background(
+                if (highlighted) {
+                    Brush.linearGradient(
+                        listOf(
+                            DepUi.surfaceHigh,
+                            DepUi.surface,
+                        ),
+                    )
+                } else {
+                    Brush.linearGradient(
+                        listOf(
+                            DepUi.surface,
+                            DepUi.surface,
+                        ),
+                    )
+                },
+            )
+            .border(1.dp, DepUi.line, RoundedCornerShape(DepUi.radius))
+            .padding(12.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun BentoButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    containerColor: Color = DepUi.surfaceHigh,
+    contentColor: Color = DepUi.text,
+    disabledContainerColor: Color = Color(0xFF39414D),
+    disabledContentColor: Color = DepUi.muted,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.98f else 1f,
+        label = "bento-button-scale",
+    )
+
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(DepUi.radius - 8.dp),
+        border = BorderStroke(1.dp, DepUi.line),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = disabledContainerColor,
+            disabledContentColor = disabledContentColor,
+        ),
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+    ) {
+        content()
     }
 }

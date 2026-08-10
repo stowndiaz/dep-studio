@@ -11,7 +11,7 @@
       <section class="control-section">
         <div class="section-heading">
           <div>
-            <h1>Preview OBS</h1>
+            <h1><i data-lucide="video" class="cell-icon"></i>Preview OBS</h1>
             <p id="previewSenderStatus" class="helper-text">Esperando telefono</p>
           </div>
         </div>
@@ -21,12 +21,16 @@
         </label>
         <video id="previewLocalVideo" autoplay muted playsinline></video>
         <div class="preview-sender-actions">
-          <button id="startPreviewSender" class="primary">Iniciar preview</button>
-          <button id="stopPreviewSender">Detener</button>
+          <button id="startPreviewSender" class="primary"><i data-lucide="play" class="cell-icon"></i>Iniciar preview</button>
+          <button id="stopPreviewSender"><i data-lucide="square" class="cell-icon"></i>Detener</button>
         </div>
       </section>
     </main>
 
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="/preview-sender.js"></script>
+    <script>
+      if (window.lucide) lucide.createIcons();
+    </script>
   </body>
 </html>

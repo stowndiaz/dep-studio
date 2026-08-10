@@ -7,15 +7,22 @@ android {
     namespace = "com.depstudio.camera"
     compileSdk = 36
 
+    val depStudioHost = providers.gradleProperty("depStudioHost")
+        .orElse(providers.environmentVariable("DEP_STUDIO_HOST"))
+        .orElse("192.168.31.180")
+
     defaultConfig {
         applicationId = "com.depstudio.camera"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "DEP_STUDIO_HOST", "\"${depStudioHost.get()}\"")
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
@@ -35,5 +42,6 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.rtsp)
     implementation(libs.androidx.media3.ui)
+    implementation(libs.play.services.code.scanner)
     implementation(libs.rootencoder.library)
 }

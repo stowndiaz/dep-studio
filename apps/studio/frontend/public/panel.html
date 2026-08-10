@@ -11,7 +11,7 @@
       <header class="panel-header">
         <div>
           <p class="eyebrow">DEP Studio LAN</p>
-          <h1>CONTROL</h1>
+          <h1><i data-lucide="radio" class="cell-icon"></i>CONTROL</h1>
         </div>
         <div class="status-stack">
           <span id="status" class="status status-off">PANEL OFF</span>
@@ -26,24 +26,24 @@
             <h2>Escenas OBS</h2>
             <p id="currentScene" class="helper-text">Sin escena detectada</p>
           </div>
-          <button id="obsReconnect" class="small-button">Reconectar</button>
+          <button id="obsReconnect" class="small-button"><i data-lucide="refresh-cw" class="cell-icon"></i>Reconectar</button>
         </div>
         <div id="sceneButtons" class="scene-grid"></div>
-        <button id="triggerReplay" class="replay-button">Lanzar repeticion</button>
+        <button id="triggerReplay" class="replay-button"><i data-lucide="rotate-ccw" class="cell-icon"></i>Lanzar repeticion</button>
         <p id="obsError" class="error-text hidden"></p>
       </section>
 
       <section class="control-section">
-        <h2>Pantallas</h2>
+        <h2><i data-lucide="monitor-play" class="cell-icon"></i>Pantallas</h2>
         <div class="button-grid three">
-          <button id="showStartScreen" class="primary">Inicio</button>
-          <button id="showEndScreen">Final</button>
-          <button id="hideStreamScreen">Ocultar</button>
+          <button id="showStartScreen" class="primary"><i data-lucide="play" class="cell-icon"></i>Inicio</button>
+          <button id="showEndScreen"><i data-lucide="square" class="cell-icon"></i>Final</button>
+          <button id="hideStreamScreen"><i data-lucide="eye-off" class="cell-icon"></i>Ocultar</button>
         </div>
       </section>
 
       <section class="control-section">
-        <h2>Lower third</h2>
+        <h2><i data-lucide="captions" class="cell-icon"></i>Lower third</h2>
         <label>
           Nombre
           <input id="title" type="text" maxlength="80" placeholder="Nombre en pantalla" />
@@ -53,13 +53,13 @@
           <input id="subtitle" type="text" maxlength="120" placeholder="Cargo, equipo o nota" />
         </label>
         <div class="button-row">
-          <button id="showLower" class="primary">Mostrar</button>
-          <button id="hideLower">Ocultar</button>
+          <button id="showLower" class="primary"><i data-lucide="panel-bottom-open" class="cell-icon"></i>Mostrar</button>
+          <button id="hideLower"><i data-lucide="panel-bottom-close" class="cell-icon"></i>Ocultar</button>
         </div>
       </section>
 
       <section class="control-section hidden">
-        <h2>Flash grafico</h2>
+        <h2><i data-lucide="zap" class="cell-icon"></i>Flash grafico</h2>
         <label>
           Texto
           <input id="flashText" type="text" maxlength="80" value="EN VIVO" />
@@ -70,11 +70,11 @@
           <button class="swatch" data-color="#ff2b6d" style="--swatch: #ff2b6d" aria-label="Magenta"></button>
           <button class="swatch" data-color="#00e5ff" style="--swatch: #00e5ff" aria-label="Cian"></button>
         </div>
-        <button id="flash" class="primary full">Lanzar flash</button>
+        <button id="flash" class="primary full"><i data-lucide="sparkles" class="cell-icon"></i>Lanzar flash</button>
       </section>
 
       <section class="control-section hidden">
-        <h2>Audio cues</h2>
+        <h2><i data-lucide="audio-lines" class="cell-icon"></i>Audio cues</h2>
         <div class="button-grid">
           <button data-cue="sting">Sting</button>
           <button data-cue="hit">Hit</button>
@@ -84,11 +84,16 @@
       </section>
 
       <nav class="panel-links">
-        <a href="/config.html">Configurar MIDI</a>
-        <a href="/obs.html">Fuente OBS</a>
+        <a href="/config.html" target="_blank" rel="noopener">Configurar MIDI</a>
+        <a href="/obs.html" target="_blank" rel="noopener">Fuente OBS</a>
+        <a href="/qr.html" target="_blank" rel="noopener">QR camaras</a>
       </nav>
     </main>
 
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="/panel.js"></script>
+    <script>
+      if (window.lucide) lucide.createIcons();
+    </script>
   </body>
 </html>

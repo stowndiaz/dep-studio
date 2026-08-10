@@ -11,7 +11,7 @@
       <header class="panel-header">
         <div>
           <p class="eyebrow">DEP Studio LAN</p>
-          <h1>MIDI</h1>
+          <h1><i data-lucide="sliders-horizontal" class="cell-icon"></i>MIDI</h1>
         </div>
         <div class="status-stack">
           <span id="status" class="status status-off">PANEL OFF</span>
@@ -27,7 +27,7 @@
             <p id="midiInput" class="helper-text">Sin entrada</p>
           </div>
           <div class="header-actions">
-            <button id="midiReconnect" class="small-button">Reconectar</button>
+            <button id="midiReconnect" class="small-button"><i data-lucide="refresh-cw" class="cell-icon"></i>Reconectar</button>
             <button id="midiControlToggle" class="small-button">Activar</button>
           </div>
         </div>
@@ -48,8 +48,8 @@
             <select id="midiScene"></select>
           </label>
           <div class="button-row">
-            <button id="saveMidiMapping" class="primary">Guardar pad</button>
-            <button id="clearMidiMapping">Liberar pad</button>
+            <button id="saveMidiMapping" class="primary"><i data-lucide="save" class="cell-icon"></i>Guardar pad</button>
+            <button id="clearMidiMapping"><i data-lucide="eraser" class="cell-icon"></i>Liberar pad</button>
           </div>
         </div>
         <div id="midiEvents" class="midi-events"></div>
@@ -58,9 +58,14 @@
 
       <nav class="panel-links">
         <a href="/panel.html">Volver al panel</a>
+        <a href="/qr.html">QR camaras</a>
       </nav>
     </main>
 
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="/config.js"></script>
+    <script>
+      if (window.lucide) lucide.createIcons();
+    </script>
   </body>
 </html>
